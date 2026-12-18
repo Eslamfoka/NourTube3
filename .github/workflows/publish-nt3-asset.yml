@@ -1,0 +1,19 @@
+name: Publish NT3 APK asset
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the signed APK from its Drive copy
+        run: |
+          curl -L -o NourTubeV1-Personal-arm64-v8a.apk "https://drive.usercontent.google.com/download?id=1J8pWmepYx9_fBO4Dl1v34joVla2Ou4nf&export=download&confirm=t"
+          ls -la NourTubeV1-Personal-arm64-v8a.apk
+          echo "62507259b33fa20296bd39f4f6dd1d8d7a1996e118d10eff4b6c097fbf1a8d17  NourTubeV1-Personal-arm64-v8a.apk" | sha256sum -c -
+      - name: Upload the APK to this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload nt3-return-fix-1 NourTubeV1-Personal-arm64-v8a.apk --repo ${{ github.repository }}
