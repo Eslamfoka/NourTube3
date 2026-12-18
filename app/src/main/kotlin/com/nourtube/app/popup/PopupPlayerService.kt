@@ -1,6 +1,7 @@
 package com.nourtube.app.popup
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -49,6 +50,7 @@ const val EXTRA_EXPAND_VIDEO_ID = "com.nourtube.app.popup.extra.EXPAND_VIDEO_ID"
 
 private const val NOTIFICATION_CHANNEL_ID = "popup_player"
 private const val NOTIFICATION_ID = 4401
+private const val EXPAND_REQUEST_CODE = 4502
 
 /** The popup window's fixed width; its height is derived via [popupHeightPx] to keep a 16:9 aspect ratio. */
 private const val POPUP_WIDTH_DP = 240
@@ -185,6 +187,10 @@ class PopupPlayerService : Service() {
             .setContentTitle(getString(R.string.notif_playing_in_popup))
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
+            // NourTube3 (2026-12-18): the popup notification previously had NO content intent, so
+            // tapping it in the notification bar was a dead tap by construction. It now expands
+            // to the playing video exactly like the popup's own Expand button.
+            .setContentIntent(buildExpandPendingIntent())
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -360,14 +366,27 @@ class PopupPlayerService : Service() {
         stopCleanly()
     }
 
+    /** The intent behind both the popup's Expand button and its notification tap. */
+    private fun buildExpandIntent(): Intent = Intent(this, MainActivity::class.java).apply {
+        // CLEAR_TOP added in NourTube3 (2026-12-18) alongside MainActivity's singleTop launch
+        // mode, so the return lands on the running activity via onNewIntent instead of stacking
+        // a fresh instance over it.
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+        // Blank ids are dropped (they land as the literal "player/" route — the 2026-12-10
+        // cold-start crash); the tap then just opens the app.
+        expandVideoId?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_EXPAND_VIDEO_ID, it) }
+    }
+
+    private fun buildExpandPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        EXPAND_REQUEST_CODE,
+        buildExpandIntent(),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun onExpandClicked() {
-        val expandIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            // Blank ids are dropped (they land as the literal "player/" route — the 2026-12-10
-            // cold-start crash); the tap then just opens the app.
-            expandVideoId?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_EXPAND_VIDEO_ID, it) }
-        }
-        startActivity(expandIntent)
+        startActivity(buildExpandIntent())
         // Playback deliberately keeps running -- see the class doc's "Expand" bullet.
         stopCleanly()
     }
