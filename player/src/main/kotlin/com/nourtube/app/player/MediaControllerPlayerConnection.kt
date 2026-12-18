@@ -174,15 +174,21 @@ class MediaControllerPlayerConnection @Inject constructor(
         val activeController = controller
         val item = activeController?.currentMediaItem
         val state = activeController?.playbackState
-        _nowPlaying.value = if (item != null && state != Player.STATE_IDLE && state != Player.STATE_ENDED) {
-            NowPlaying(
-                videoId = item.mediaId,
-                title = item.mediaMetadata.title?.toString().orEmpty(),
-                channelName = item.mediaMetadata.artist?.toString().orEmpty(),
-            )
-        } else {
-            null
+        if (item == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
+            _nowPlaying.value = null
+            return
         }
+        // NourTube3 hardening (2026-12-18): a session restored after process death can hand back an
+        // item whose mediaId/metadata came back blank -- the owner's dead mini-player (no title, no
+        // thumbnail, tap going nowhere). Fall back to the id/title this connection stamped in
+        // playStream, and never publish a snapshot with a blank videoId while something is loaded.
+        val resolvedId = item.mediaId.ifBlank { currentVideoId.orEmpty() }
+        if (resolvedId.isBlank()) return
+        _nowPlaying.value = NowPlaying(
+            videoId = resolvedId,
+            title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: currentTitle,
+            channelName = item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: currentChannelName,
+        )
     }
 
     override fun playStream(
