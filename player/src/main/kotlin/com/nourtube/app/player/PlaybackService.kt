@@ -123,6 +123,14 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
+    /**
+     * NourTube3 (2026-12-18): the last non-blank media id seen on the session player. The session
+     * activity starts out videoId-less and is refreshed on transitions; a transition carrying a
+     * blank/unknown id must not clobber the id the notification tap needs, or the tap degrades to
+     * "open the app" with no return to the video -- the owner report behind NourTube3.
+     */
+    private var lastKnownVideoId: String? = null
+
     /** The pending [FOREGROUND_DEADLINE_MS] check armed by the most recent [onStartCommand]. */
     private var foregroundWatchdog: Job? = null
 
@@ -177,7 +185,11 @@ class PlaybackService : MediaSessionService() {
             // the session activity with the new media id. mediaId is the videoId
             // MediaControllerPlayerConnection.buildMediaItem stamps via setMediaId.
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                mediaSession?.setSessionActivity(buildSessionActivityPendingIntent(mediaItem?.mediaId))
+                val newId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                if (newId != null) lastKnownVideoId = newId
+                mediaSession?.setSessionActivity(
+                    buildSessionActivityPendingIntent(newId ?: lastKnownVideoId),
+                )
             }
         })
         mediaSession = MediaSession.Builder(this, player)
@@ -509,7 +521,8 @@ class PlaybackService : MediaSessionService() {
             // Same flags the popup player's "Expand" button uses (see PopupPlayerService.onExpandClicked):
             // reuse the running MainActivity via onNewIntent when it's already on top, cold-launch it
             // otherwise -- both paths read EXTRA_OPEN_VIDEO_ID.
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
             // Blank only: an empty id lands as the literal "player/" route and crashed the cold
             // start before 2026-12-10. No extra then, so the tap just opens the app.
             if (!videoId.isNullOrEmpty()) putExtra(EXTRA_OPEN_VIDEO_ID, videoId)
