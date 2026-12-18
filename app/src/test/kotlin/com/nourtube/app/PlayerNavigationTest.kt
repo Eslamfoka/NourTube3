@@ -1,6 +1,8 @@
 package com.nourtube.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,6 +17,25 @@ class PlayerNavigationTest {
         assertTrue(isNavigablePlayerVideoId(
             com.nourtube.app.iptv.encodeDirectStreamId("http://host:8080/live/u/p/123.ts?token=a/b"),
         ))                                                            // IPTV direct id
+    }
+
+    @Test
+    fun `session ids in non-token forms are recovered instead of dropped`() {
+        // The NourTube3 regression: the mini-player / notification tap carries the session's own
+        // id; in these forms the Dec-2026 gate silently dropped the tap.
+        assertEquals("dQw4w9WgXcQ", recoverNavigablePlayerVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertEquals("dQw4w9WgXcQ", recoverNavigablePlayerVideoId("https://youtu.be/dQw4w9WgXcQ?t=42"))
+        assertEquals("dQw4w9WgXcQ", recoverNavigablePlayerVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ"))
+        assertEquals("dQw4w9WgXcQ", recoverNavigablePlayerVideoId("dQw4w9WgXcQ?x=1"))
+        assertEquals("dQw4w9WgXcQ", recoverNavigablePlayerVideoId("  dQw4w9WgXcQ  "))
+    }
+
+    @Test
+    fun `unrecoverable values still drop`() {
+        assertNull(recoverNavigablePlayerVideoId(null))
+        assertNull(recoverNavigablePlayerVideoId(""))
+        assertNull(recoverNavigablePlayerVideoId("   "))
+        assertNull(recoverNavigablePlayerVideoId("https://example.com/"))
     }
 
     @Test
