@@ -705,11 +705,19 @@ private fun NourTubeScaffold(
                             thumbnailUrl = miniState.thumbnailUrl,
                             isPlaying = miniState.isPlaying,
                             onClick = {
-                                // NourTube3 (2026-12-18): unified with queue auto-advance (see the
-                                // pendingExpand effect) so the tap visibly returns to the player.
-                                navController.navigateToPlayer(miniState.videoId) {
-                                    launchSingleTop = true
-                                    popUpTo(ROUTE_PLAYER) { inclusive = true }
+                                // NourTube3 hardening (2026-12-18): resolve the id at tap time from
+                                // the live session (the bar's snapshot can hold a blank/stale id
+                                // after a process restore), and never drop the tap silently again.
+                                val targetId = miniPlayerViewModel.resolveOpenVideoId()
+                                if (targetId != null) {
+                                    navController.navigateToPlayer(targetId) {
+                                        launchSingleTop = true
+                                        popUpTo(ROUTE_PLAYER) { inclusive = true }
+                                    }
+                                } else {
+                                    scaffoldCoroutineScope.launch {
+                                        snackbarHostState.showSnackbar("مش قادر يحدد الفيديو اللي شغال دلوقتي — افتحه من القايمة")
+                                    }
                                 }
                             },
                             onPlayPause = miniPlayerViewModel::onPlayPause,
