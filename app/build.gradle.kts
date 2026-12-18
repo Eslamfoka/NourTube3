@@ -149,12 +149,12 @@ android {
         // Debug builds install NEXT TO the real app as "NourTube Dev" (own package, own data), so a
         // test build never needs the owner's signed NourTube uninstalled. Releases are unaffected.
         debug {
-            applicationIdSuffix = ".nourtube2"
-            resValue("string", "app_name", "NourTube2")
-            // NourTube2 updates itself from its OWN public feed (never the original app's).
-            resValue("bool", "auto_update_enabled", "true")
+            applicationIdSuffix = ".nourtube3"
+            resValue("string", "app_name", "NourTube3")
+            // NourTube3 is a standalone app (owner's call, 2026-12-18): no self-update feed.
+            resValue("bool", "auto_update_enabled", "false")
             resValue("string", "update_config_url",
-                "https://raw.githubusercontent.com/Eslamfoka/NourTube2-apk/main/update.json")
+                "https://raw.githubusercontent.com/Eslamfoka/NourTube3/main/update.json")
             signingConfigs.findByName("nt2ci")?.let { signingConfig = it }
         }
         release {
@@ -163,11 +163,11 @@ android {
             // feed - never the original app's package or feed. The first R8 smoke test caught
             // the miss: the release APK installed as com.nourtube.app and could not be launched
             // as NourTube2 at all.
-            applicationIdSuffix = ".nourtube2"
-            resValue("string", "app_name", "NourTube2")
-            resValue("bool", "auto_update_enabled", "true")
+            applicationIdSuffix = ".nourtube3"
+            resValue("string", "app_name", "NourTube3")
+            resValue("bool", "auto_update_enabled", "false")
             resValue("string", "update_config_url",
-                "https://raw.githubusercontent.com/Eslamfoka/NourTube2-apk/main/update.json")
+                "https://raw.githubusercontent.com/Eslamfoka/NourTube3/main/update.json")
             // R8 + resource shrinking: the debug APKs the user was installing were ~91 MB and
             // felt slow — most of that is unminified debug dex + uncompressed native libs.
             isMinifyEnabled = true
