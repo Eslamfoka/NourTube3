@@ -227,8 +227,13 @@ private fun NavHostController.navigateToPlayer(
     videoId: String,
     builder: androidx.navigation.NavOptionsBuilder.() -> Unit = {},
 ) {
-    if (!isNavigablePlayerVideoId(videoId)) return
-    navigate(playerRoute(videoId), builder)
+    // NourTube3 (2026-12-18): recover before dropping. This is the only way into the player
+    // route, and the mini-player / media-notification taps come through here carrying the
+    // session's own current id -- when that id arrived in a non-token form the gate turned the
+    // tap into a silent no-op. recoverNavigablePlayerVideoId restores those taps; genuinely
+    // unrecoverable ids (blank/garbage) are still dropped, keeping the 2026-12-10 crash guard.
+    val target = recoverNavigablePlayerVideoId(videoId) ?: return
+    navigate(playerRoute(target), builder)
 }
 
 /**
@@ -583,7 +588,13 @@ private fun NourTubeScaffold(
             // 2026-12-10 crash report. Consume and drop it instead.
             if (videoId.isNotBlank()) {
                 navController.awaitGraphReady()
-                navController.navigateToPlayer(videoId)
+                // NourTube3 (2026-12-18): same options as queue auto-advance -- a return tap must
+                // land on ONE fresh player instance for the current video, not stack a duplicate
+                // or restore a saved tab state over it.
+                navController.navigateToPlayer(videoId) {
+                    launchSingleTop = true
+                    popUpTo(ROUTE_PLAYER) { inclusive = true }
+                }
             }
             onExpandVideoIdConsumed()
         }
@@ -693,7 +704,14 @@ private fun NourTubeScaffold(
                             channelName = miniState.channelName,
                             thumbnailUrl = miniState.thumbnailUrl,
                             isPlaying = miniState.isPlaying,
-                            onClick = { navController.navigateToPlayer(miniState.videoId) },
+                            onClick = {
+                                // NourTube3 (2026-12-18): unified with queue auto-advance (see the
+                                // pendingExpand effect) so the tap visibly returns to the player.
+                                navController.navigateToPlayer(miniState.videoId) {
+                                    launchSingleTop = true
+                                    popUpTo(ROUTE_PLAYER) { inclusive = true }
+                                }
+                            },
                             onPlayPause = miniPlayerViewModel::onPlayPause,
                             onClose = miniPlayerViewModel::onClose,
                             progress = miniState.progress,
