@@ -138,6 +138,16 @@ class MiniPlayerViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * The id the mini-player tap should open, resolved at tap time (NourTube3 hardening,
+     * 2026-12-18): the live session's current media id first, then the bar's snapshot id, each run
+     * through the navigation recovery. Null means "cannot identify what's playing" -- the caller
+     * must tell the user instead of dropping the tap silently.
+     */
+    fun resolveOpenVideoId(): String? =
+        recoverNavigablePlayerVideoId(playerConnection.currentMediaId())
+            ?: recoverNavigablePlayerVideoId(uiState.value?.videoId)
+
     /** The bar's play/pause button: toggles against the session's actual current play state. */
     fun onPlayPause() {
         if (playerConnection.isPlaying.value) playerConnection.pause() else playerConnection.play()
