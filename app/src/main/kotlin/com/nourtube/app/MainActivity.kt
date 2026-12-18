@@ -300,8 +300,11 @@ class MainActivity : ComponentActivity() {
     private fun Intent.openOrExpandVideoId(): String? =
         // Blank ids are dropped here too: one reached the player route as the literal "player/"
         // deep link in the 2026-12-10 cold-start crash (build 1080).
-        getStringExtra(EXTRA_OPEN_VIDEO_ID)?.takeIf(::isNavigablePlayerVideoId)
-            ?: getStringExtra(EXTRA_EXPAND_VIDEO_ID)?.takeIf(::isNavigablePlayerVideoId)
+        // NourTube3 (2026-12-18): recover a usable id before dropping -- the media-notification
+        // tap carries the playing session's own id, and dropping it silently left the tap
+        // opening the app without returning to the video. Blank/garbage still drops (crash guard).
+        getStringExtra(EXTRA_OPEN_VIDEO_ID)?.let(::recoverNavigablePlayerVideoId)
+            ?: getStringExtra(EXTRA_EXPAND_VIDEO_ID)?.let(::recoverNavigablePlayerVideoId)
 
     /**
      * `:player`'s manifest declares `POST_NOTIFICATIONS` for [PlaybackService][com.nourtube.app.player.PlaybackService]'s
